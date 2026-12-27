@@ -14,14 +14,25 @@ from .modules.ml.router import router as ml_router
 from .modules.tasks.router import router as tasks_router
 
 settings = get_settings()
-_db_init_ok = True
+_db_init_done = False
+_db_init_ok = False
 _db_init_error = ""
-try:
-    Base.metadata.create_all(bind=engine)
-except Exception as exc:
-    _db_init_ok = False
-    _msg = re.sub(r"://[^@\s]+@", "://***:***@", str(exc))
-    _db_init_error = f"{type(exc).__name__}: {_msg[:240]}"
+
+
+def _ensure_db_init() -> None:
+    global _db_init_done, _db_init_ok, _db_init_error
+    if _db_init_done:
+        return
+    _db_init_done = True
+    try:
+        Base.metadata.create_all(bind=engine)
+        _db_init_ok = True
+        _db_init_error = ""
+    except Exception as exc:
+        _db_init_ok = False
+        _msg = re.sub(r"://[^@\s]+@", "://***:***@", str(exc))
+        _db_init_error = f"{type(exc).__name__}: {_msg[:240]}"
+
 
 app = FastAPI(title=settings.APP_NAME, version="2.0.0")
 
@@ -36,6 +47,9 @@ app.add_middleware(
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
+    # Only initialize DB tables for API routes (never block / or /health)
+    if request.url.path.startswith("/api/") and request.url.path != "/api/v1/health/details":
+        _ensure_db_init()
     resp = await call_next(request)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
@@ -62,6 +76,7 @@ def health():
 
 @app.get("/api/v1/health/details")
 def health_details():
+    _ensure_db_init()
     from .core.database import db_engine_error
     from .core.security import HAS_ARGON2, HAS_PYJWT
     return {
