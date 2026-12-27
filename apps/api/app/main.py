@@ -1,6 +1,7 @@
 import re
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .core.config import get_settings
 from .core.database import Base, engine
@@ -49,10 +50,20 @@ app = FastAPI(title=settings.APP_NAME, version="2.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=r"^https://studypilot-2-?0.*\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    _msg = re.sub(r"://[^@\s]+@", "://***:***@", str(exc))
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Server error ({type(exc).__name__}): {_msg[:180]}"},
+    )
 
 
 @app.middleware("http")

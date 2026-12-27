@@ -41,10 +41,23 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${getApiUrl()}${path}`, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${getApiUrl()}${path}`, { ...options, headers });
+  } catch {
+    throw new Error("Could not reach the server. Please check your internet connection or try again in a moment.");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.detail || `Request failed (${res.status})`);
+    let msg = `Request failed (${res.status})`;
+    if (typeof data.detail === "string") {
+      msg = data.detail;
+    } else if (Array.isArray(data.detail) && data.detail.length > 0) {
+      const first = data.detail[0];
+      const field = Array.isArray(first?.loc) ? String(first.loc[first.loc.length - 1] || "") : "";
+      msg = first?.msg ? (field ? `${field}: ${first.msg}` : first.msg) : msg;
+    }
+    throw new Error(msg);
   }
   return data as T;
 }

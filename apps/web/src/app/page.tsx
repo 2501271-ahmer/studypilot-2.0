@@ -564,16 +564,38 @@ export default function StudyPilotPortal() {
 
   async function handleAuth(e: React.FormEvent) {
     e.preventDefault();
+    if (authMode === "register") {
+      if (authForm.username.trim().length < 3) {
+        notify("Username must be at least 3 characters", "err");
+        return;
+      }
+      if (authForm.password.length < 8) {
+        notify("Password must be at least 8 characters", "err");
+        return;
+      }
+    }
     try {
       const res =
         authMode === "login"
-          ? await StudyPilotService.login(authForm.username, authForm.password, selectedRole)
-          : await StudyPilotService.register({ ...authForm, role: selectedRole === "teacher" ? "teacher" : "student" });
+          ? await StudyPilotService.login(authForm.username.trim(), authForm.password, selectedRole)
+          : await StudyPilotService.register({ ...authForm, username: authForm.username.trim(), email: authForm.email.trim(), role: selectedRole === "teacher" ? "teacher" : "student" });
       setToken(res.access_token);
       await loadAll();
     } catch (err: any) {
       notify(err.message || "Authentication failed", "err");
     }
+  }
+
+  async function handleLogout() {
+    try {
+      await StudyPilotService.logout();
+    } catch {
+      // Clear local session even if token already expired
+    }
+    setToken("");
+    setUser(null);
+    setMenuOpen(false);
+    setView("landing");
   }
 
   async function handleForgot(e: React.FormEvent) {
@@ -1005,7 +1027,7 @@ export default function StudyPilotPortal() {
 
         <div className="border-t border-white/10 p-3">
           <button
-            onClick={() => { setToken(""); setUser(null); setView("landing"); }}
+            onClick={handleLogout}
             className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white"
           >
             <LogOut className="h-4 w-4" />
@@ -1058,7 +1080,7 @@ export default function StudyPilotPortal() {
                 <div className="sp-card absolute right-0 mt-2 w-44 rounded-xl p-1.5 text-sm">
                   <div className="px-3 py-1.5 text-xs opacity-60">@{user.username}</div>
                   <button onClick={() => { setTab("settings"); setMenuOpen(false); }} className="w-full rounded-lg px-3 py-1.5 text-left hover:bg-slate-500/10">Settings</button>
-                  <button onClick={() => { setToken(""); setUser(null); setView("landing"); }} className="w-full rounded-lg px-3 py-1.5 text-left text-rose-500 hover:bg-rose-500/10">Logout</button>
+                  <button onClick={handleLogout} className="w-full rounded-lg px-3 py-1.5 text-left text-rose-500 hover:bg-rose-500/10">Logout</button>
                 </div>
               )}
             </div>

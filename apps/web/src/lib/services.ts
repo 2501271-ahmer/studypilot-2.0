@@ -66,6 +66,7 @@ export const StudyPilotService = {
       body: JSON.stringify(payload),
     }),
   me: () => apiFetch<UserDTO>("/api/v1/auth/me"),
+  logout: () => apiFetch<{ ok: boolean }>("/api/v1/auth/logout", { method: "POST" }),
   forgotStart: (username: string, email: string) =>
     apiFetch<{ masked_email: string }>("/api/v1/auth/forgot/start", {
       method: "POST",
