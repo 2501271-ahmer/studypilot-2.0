@@ -1,16 +1,29 @@
+import re
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from .config import get_settings
 
 settings = get_settings()
-connect_args = {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
+_db_url = settings.DATABASE_URL
+db_engine_error = ""
 
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=connect_args,
-    pool_pre_ping=not settings.DATABASE_URL.startswith("sqlite"),
-    future=True,
-)
+try:
+    connect_args = {"check_same_thread": False} if _db_url.startswith("sqlite") else {}
+    engine = create_engine(
+        _db_url,
+        connect_args=connect_args,
+        pool_pre_ping=not _db_url.startswith("sqlite"),
+        future=True,
+    )
+except Exception as exc:
+    _msg = re.sub(r"://[^@\s]+@", "://***:***@", str(exc))
+    db_engine_error = f"{type(exc).__name__}: {_msg[:240]}"
+    engine = create_engine(
+        "sqlite:////tmp/studypilot_v2_fallback.db" if __import__("os").getenv("VERCEL") else "sqlite:///./studypilot_v2.db",
+        connect_args={"check_same_thread": False},
+        future=True,
+    )
+
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 Base = declarative_base()
 

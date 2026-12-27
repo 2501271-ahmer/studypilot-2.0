@@ -62,11 +62,13 @@ def health():
 
 @app.get("/api/v1/health/details")
 def health_details():
+    from .core.database import db_engine_error
     from .core.security import HAS_ARGON2, HAS_PYJWT
     return {
         "ok": True,
         "env": settings.APP_ENV,
         "database_driver": settings.DATABASE_URL.split(":", 1)[0],
+        "db_engine_error": db_engine_error or None,
         "db_init_ok": _db_init_ok,
         "db_init_error": _db_init_error or None,
         "argon2_enabled": HAS_ARGON2,
