@@ -88,6 +88,8 @@ def health_details():
         "db_init_error": _db_init_error or None,
         "argon2_enabled": HAS_ARGON2,
         "pyjwt_enabled": HAS_PYJWT,
+        "auth_provider": settings.AUTH_PROVIDER,
+        "supabase_configured": bool(settings.SUPABASE_URL and settings.SUPABASE_JWT_SECRET),
         "ai_configured": bool(settings.OPENROUTER_API_KEY or settings.GEMINI_API_KEY),
     }
 

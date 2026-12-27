@@ -35,6 +35,14 @@ class Settings:
         ).split(",")
         if o.strip()
     ]
+    # Supabase Auth configuration (single identity provider in production)
+    SUPABASE_URL: str = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    SUPABASE_JWT_SECRET: str = os.getenv("SUPABASE_JWT_SECRET", "").strip()
+    SUPABASE_JWT_AUDIENCE: str = os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated").strip()
+    AUTH_PROVIDER: str = os.getenv(
+        "AUTH_PROVIDER",
+        "supabase" if (os.getenv("SUPABASE_URL", "").strip() and os.getenv("SUPABASE_JWT_SECRET", "").strip()) else "local",
+    ).strip().lower()
 
 
 @lru_cache()

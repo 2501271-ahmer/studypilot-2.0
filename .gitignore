@@ -18,4 +18,5 @@ link.cfg
 *.sqlite3
 *.log
 backups/
-GUI/StudyPilot_User/*.csv
+GUI/StudyPilot_User/
+GUI/StudyPilot_Admin/

@@ -48,6 +48,8 @@ class User(Base):
     email = Column(String(180), nullable=False, index=True)
     password_hash = Column(Text, nullable=False)
     role = Column(String(30), nullable=False, default="student")
+    supabase_uid = Column(String(128), nullable=True, unique=True, index=True)
+    email_verified = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     needs_rehash = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)

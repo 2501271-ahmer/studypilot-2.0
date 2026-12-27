@@ -6,10 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from ...core.config import get_settings
 from ...core.database import get_db
 from ...core.security import (
     create_access_token,
     get_current_user,
+    get_permissions_for_role,
     hash_password,
     needs_rehash,
     verify_password,
@@ -19,6 +21,24 @@ from ...models.schema import AuditLog, Institution, PasswordResetOTP, StudentPro
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 SELF_REGISTER_ROLES = ("student", "teacher")
+
+
+def _require_local_auth_mode() -> None:
+    """Prevent a competing auth system when Supabase Auth is the active identity provider."""
+    if get_settings().AUTH_PROVIDER == "supabase":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Authentication is managed by Supabase Auth. Use your Supabase session token.",
+        )
+
+
+@router.get("/config")
+def auth_config():
+    s = get_settings()
+    return {
+        "provider": s.AUTH_PROVIDER,
+        "supabase_configured": bool(s.SUPABASE_URL and s.SUPABASE_JWT_SECRET),
+    }
 
 
 class RegisterReq(BaseModel):
@@ -49,6 +69,7 @@ def _default_institution(db: Session, slug: str) -> Institution:
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(req: RegisterReq, db: Session = Depends(get_db)):
+    _require_local_auth_mode()
     if "@" not in req.email or "." not in req.email.split("@")[-1]:
         raise HTTPException(400, "Valid email required")
     inst = _default_institution(db, req.institution_slug)
@@ -87,12 +108,20 @@ def register(req: RegisterReq, db: Session = Depends(get_db)):
 
 @router.post("/login")
 def login(req: LoginReq, db: Session = Depends(get_db)):
+    _require_local_auth_mode()
     inst = db.query(Institution).filter(Institution.slug == req.institution_slug).first()
     if not inst:
         raise HTTPException(401, "Invalid credentials")
     user = db.query(User).filter(User.institution_id == inst.id, User.username == req.username.strip()).first()
     if not user or not verify_password(req.password, user.password_hash):
+        if user:
+            db.add(AuditLog(institution_id=inst.id, actor_id=user.id, action="login_failed", target_type="user", target_id=str(user.id)))
+            db.commit()
         raise HTTPException(401, "Invalid credentials")
+    if not user.is_active:
+        db.add(AuditLog(institution_id=inst.id, actor_id=user.id, action="login_blocked_disabled", target_type="user", target_id=str(user.id)))
+        db.commit()
+        raise HTTPException(403, "Account is disabled")
     if req.expected_role:
         exp = req.expected_role.strip().lower()
         admin_roles = ("dept_admin", "inst_admin", "super_admin", "admin")
@@ -115,16 +144,51 @@ def me(user: User = Depends(get_current_user)):
     return {
         "id": user.id,
         "institution_id": user.institution_id,
+        "department_id": user.department_id,
         "name": user.name,
         "username": user.username,
         "email": user.email,
         "role": user.role,
+        "permissions": get_permissions_for_role(user.role),
+        "email_verified": user.email_verified,
+        "is_active": user.is_active,
         "profile": {
             "degree": prof.degree if prof else "",
             "university": prof.university if prof else "",
             "semester": prof.semester if prof else 1,
         },
     }
+
+
+@router.post("/supabase/sync")
+def supabase_sync(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    Syncs an authenticated Supabase Auth session with the authoritative StudyPilot user record.
+    SECURITY: Deliberately accepts NO role or institution_id from the client.
+    """
+    db.add(AuditLog(institution_id=user.institution_id, actor_id=user.id, action="session_synced", target_type="user", target_id=str(user.id)))
+    db.commit()
+    return {
+        "ok": True,
+        "user": {
+            "id": user.id,
+            "institution_id": user.institution_id,
+            "name": user.name,
+            "username": user.username,
+            "email": user.email,
+            "role": user.role,
+            "permissions": get_permissions_for_role(user.role),
+            "email_verified": user.email_verified,
+            "is_active": user.is_active,
+        },
+    }
+
+
+@router.post("/logout")
+def logout(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    db.add(AuditLog(institution_id=user.institution_id, actor_id=user.id, action="logout", target_type="user", target_id=str(user.id)))
+    db.commit()
+    return {"ok": True}
 
 
 class ForgotStartReq(BaseModel):

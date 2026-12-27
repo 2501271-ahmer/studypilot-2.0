@@ -3,7 +3,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ...core.database import get_db
-from ...core.security import get_current_user, require_roles
+from ...core.security import (
+    ROLE_PERMISSIONS,
+    assert_same_institution,
+    get_current_user,
+    require_permission,
+    require_roles,
+)
 from ...models.schema import Announcement, AuditLog, Course, Department, Task, User, VALID_ROLES
 
 router = APIRouter(prefix="/api/v1/institution", tags=["institution"])
@@ -15,6 +21,10 @@ class DeptCreate(BaseModel):
 
 class RoleUpdate(BaseModel):
     role: str
+
+
+class StatusUpdate(BaseModel):
+    is_active: bool
 
 
 @router.get("/stats")
@@ -79,19 +89,70 @@ def list_users(
 def set_user_role(
     target_id: int,
     req: RoleUpdate,
-    user: User = Depends(require_roles("inst_admin", "super_admin")),
+    user: User = Depends(require_permission("users:role")),
     db: Session = Depends(get_db),
 ):
-    if req.role not in VALID_ROLES:
+    new_role = req.role.strip().lower()
+    if new_role not in VALID_ROLES:
         raise HTTPException(400, f"Invalid role. Must be one of: {', '.join(VALID_ROLES)}")
     target = db.query(User).filter(User.id == target_id).first()
-    if not target or (user.role != "super_admin" and target.institution_id != user.institution_id):
+    if not target:
         raise HTTPException(404, "User not found")
+    assert_same_institution(user, target.institution_id)
+    # Only super_admin may grant or revoke super_admin
+    if (new_role == "super_admin" or target.role == "super_admin") and user.role != "super_admin":
+        raise HTTPException(403, "Only super_admin can assign or modify super_admin roles")
     old = target.role
-    target.role = req.role
-    db.add(AuditLog(institution_id=user.institution_id, actor_id=user.id, action="role_changed", target_type="user", target_id=str(target.id), details=f"{old}->{req.role}"))
+    target.role = new_role
+    db.add(
+        AuditLog(
+            institution_id=target.institution_id,
+            actor_id=user.id,
+            action="role_changed",
+            target_type="user",
+            target_id=str(target.id),
+            details=f"{old}->{new_role}",
+        )
+    )
     db.commit()
     return {"ok": True, "user_id": target.id, "role": target.role}
+
+
+@router.patch("/users/{target_id}/status")
+def set_user_status(
+    target_id: int,
+    req: StatusUpdate,
+    user: User = Depends(require_permission("users:status")),
+    db: Session = Depends(get_db),
+):
+    target = db.query(User).filter(User.id == target_id).first()
+    if not target:
+        raise HTTPException(404, "User not found")
+    assert_same_institution(user, target.institution_id)
+    if target.id == user.id and not req.is_active:
+        raise HTTPException(400, "Cannot disable your own account")
+    if target.role == "super_admin" and user.role != "super_admin":
+        raise HTTPException(403, "Only super_admin can change super_admin account status")
+    target.is_active = req.is_active
+    db.add(
+        AuditLog(
+            institution_id=target.institution_id,
+            actor_id=user.id,
+            action="status_changed",
+            target_type="user",
+            target_id=str(target.id),
+            details=f"is_active={req.is_active}",
+        )
+    )
+    db.commit()
+    return {"ok": True, "user_id": target.id, "is_active": target.is_active}
+
+
+@router.get("/permissions")
+def list_permissions(
+    user: User = Depends(require_roles("dept_admin", "inst_admin", "super_admin")),
+):
+    return {role: sorted(perms) for role, perms in ROLE_PERMISSIONS.items()}
 
 
 @router.get("/audit-logs")
@@ -137,7 +198,7 @@ def list_announcements(user: User = Depends(get_current_user), db: Session = Dep
 @router.post("/announcements", status_code=status.HTTP_201_CREATED)
 def create_announcement(
     req: AnnouncementCreate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_permission("announcements:write")),
     db: Session = Depends(get_db),
 ):
     a = Announcement(

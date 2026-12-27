@@ -77,12 +77,11 @@ def run_tests():
     bd = client.post("/api/v1/ai/tasks/breakdown", json={"title": "Final Project", "estimated_hours": 8.0}, headers=h)
     assert bd.status_code == 200 and len(bd.json()["subtasks"]) >= 2
 
-    # 8. Forgot-password OTP request, Announcements, Study Notes (RAG)
+    # 8. Forgot-password OTP request, Announcements (RBAC: student blocked), Study Notes (RAG)
     otp_r = client.post("/api/v1/auth/forgot/start", json={"username": "tstudent", "email": "tstudent@example.com"})
     assert otp_r.status_code == 200 and "masked_email" in otp_r.json()
-    ann = client.post("/api/v1/institution/announcements", json={"title": "Midterm Notice", "body": "Starts Monday"}, headers=h)
-    assert ann.status_code == 201
-    assert len(client.get("/api/v1/institution/announcements", headers=h).json()) == 1
+    ann_denied = client.post("/api/v1/institution/announcements", json={"title": "Midterm Notice", "body": "Starts Monday"}, headers=h)
+    assert ann_denied.status_code == 403
     note = client.post("/api/v1/ai/notes", json={"course_code": "CS201", "title": "AVL Notes", "content": "LL RR LR RL rotations"}, headers=h)
     assert note.status_code == 201
     nid = note.json()["id"]
@@ -97,6 +96,10 @@ def run_tests():
     assert t_reg.status_code == 201 and t_reg.json()["user"]["role"] == "teacher"
     t_tok = t_reg.json()["access_token"]
     th = {"Authorization": f"Bearer {t_tok}"}
+
+    ann = client.post("/api/v1/institution/announcements", json={"title": "Midterm Notice", "body": "Starts Monday"}, headers=th)
+    assert ann.status_code == 201
+    assert len(client.get("/api/v1/institution/announcements", headers=h).json()) == 1
 
     # Login role mismatch rejected cleanly (403)
     bad_role = client.post("/api/v1/auth/login", json={"username": "tstudent", "password": "Password@123", "expected_role": "teacher"})
