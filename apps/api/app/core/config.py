@@ -27,14 +27,17 @@ class Settings:
     OPENROUTER_API_KEY: str = os.getenv("OPENROUTER_API_KEY", "")
     OPENROUTER_MODEL: str = os.getenv("OPENROUTER_MODEL", "openrouter/free")
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
-    CORS_ORIGINS: list = [
-        o.strip()
-        for o in os.getenv(
-            "CORS_ORIGINS",
-            "http://localhost:3000,http://localhost:8081,http://localhost:8080",
-        ).split(",")
-        if o.strip()
-    ]
+    CORS_ORIGINS: list = list(dict.fromkeys([
+        *[
+            o.strip().rstrip("/")
+            for o in os.getenv(
+                "CORS_ORIGINS",
+                "http://localhost:3000,http://localhost:8081,http://localhost:8080,https://studypilot-2-0.vercel.app",
+            ).split(",")
+            if o.strip()
+        ],
+        "https://studypilot-2-0.vercel.app",
+    ]))
     # Supabase Auth configuration (single identity provider in production)
     SUPABASE_URL: str = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
     SUPABASE_JWT_SECRET: str = os.getenv("SUPABASE_JWT_SECRET", "").strip()
