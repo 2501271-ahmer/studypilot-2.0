@@ -1,11 +1,24 @@
 import { getStoredSession, isSupabaseConfigured, supabaseRefreshSession } from "./supabase";
 
+const PROD_API_URL = "https://studypilot-20-api.vercel.app";
+
 function getApiUrl(): string {
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
+  const isVercel =
+    typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app");
+  const envUrl = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/+$/, "");
+  if (envUrl) {
+    // On live Vercel domains, never let a stale localhost or retired 6rb3 URL break requests
+    const isStaleOnProd =
+      isVercel &&
+      (envUrl.includes("localhost") ||
+        envUrl.includes("127.0.0.1") ||
+        envUrl.includes("studypilot-20-api-6rb3"));
+    if (!isStaleOnProd) {
+      return envUrl;
+    }
   }
-  if (typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app")) {
-    return "https://studypilot-20-api.vercel.app";
+  if (isVercel) {
+    return PROD_API_URL;
   }
   return "http://127.0.0.1:8000";
 }
@@ -41,11 +54,12 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
+  const targetUrl = `${getApiUrl()}${path}`;
   let res: Response;
   try {
-    res = await fetch(`${getApiUrl()}${path}`, { ...options, headers });
-  } catch {
-    throw new Error("Could not reach the server. Please check your internet connection or try again in a moment.");
+    res = await fetch(targetUrl, { ...options, headers });
+  } catch (err: any) {
+    throw new Error(`Could not reach ${getApiUrl()}. (${err?.message || "network/CORS error"})`);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
