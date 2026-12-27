@@ -853,7 +853,7 @@ export default function StudyPilotPortal() {
                 <p className="mb-2 text-center text-xs font-semibold uppercase tracking-wide opacity-65">
                   {authMode === "login" ? "Sign in as" : "Register as"}
                 </p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className={`grid gap-2 ${authMode === "register" ? "grid-cols-2" : "grid-cols-3"}`}>
                   {(
                     authMode === "register"
                       ? (["student", "teacher"] as const)
