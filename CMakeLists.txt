@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.12)
+project(StudyPilot2 VERSION 2.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(studypilot_core INTERFACE)
+target_include_directories(studypilot_core INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/GUI/core")
+
+if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set(SP_WARN_FLAGS -Wall -Wextra)
+endif()
+
+file(GLOB USER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/GUI/StudyPilot_User/*.cpp")
+add_executable(StudyPilot ${USER_SOURCES})
+target_link_libraries(StudyPilot PRIVATE studypilot_core)
+if (WIN32)
+    target_link_libraries(StudyPilot PRIVATE ws2_32)
+endif()
+
+file(GLOB ADMIN_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/GUI/StudyPilot_Admin/*.cpp")
+add_executable(StudyPilotAdmin ${ADMIN_SOURCES})
+target_link_libraries(StudyPilotAdmin PRIVATE studypilot_core)
+if (WIN32)
+    target_link_libraries(StudyPilotAdmin PRIVATE ws2_32)
+endif()
+
+enable_testing()
+add_executable(test_core "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_core.cpp")
+target_link_libraries(test_core PRIVATE studypilot_core)
+if (SP_WARN_FLAGS)
+    target_compile_options(test_core PRIVATE ${SP_WARN_FLAGS})
+endif()
+add_test(NAME StudyPilotCoreDSA COMMAND test_core)

@@ -1,0 +1,196 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --sp-accent: #0b3f7e;
+  --sp-accent-hover: #1d65c1;
+  --sp-accent-soft: rgba(11, 63, 126, 0.12);
+  --sp-sidebar-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sp-accent) 92%, #000) 0%,
+    var(--sp-accent) 55%,
+    color-mix(in srgb, var(--sp-accent) 72%, #000) 100%
+  );
+  --sp-sidebar-border: transparent;
+  --sp-sidebar-text: #ffffff;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #f4f7fb;
+  color: #1e293b;
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+html.dark body {
+  background: #070d1a;
+  color: #e2e8f0;
+}
+
+html.cyber body {
+  background: #050a0e;
+  color: #e2fff1;
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* High-contrast readable form controls in Dark and Cyber modes */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html.cyber input,
+html.cyber select,
+html.cyber textarea {
+  background-color: #081512 !important;
+  color: #eafff4 !important;
+  border-color: color-mix(in srgb, var(--sp-accent, #00ff9d) 45%, #1f3d35) !important;
+}
+
+html.cyber input::placeholder,
+html.cyber textarea::placeholder {
+  color: rgba(167, 243, 208, 0.55) !important;
+}
+
+html.cyber option {
+  background-color: #081512;
+  color: #eafff4;
+}
+
+/* Dynamic Sidebar reacting to Light, Dark, Cyber, and Custom Accent Color */
+.sp-sidebar {
+  background: var(--sp-sidebar-bg);
+  color: var(--sp-sidebar-text);
+  border-right: 1px solid var(--sp-sidebar-border);
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+html.dark .sp-sidebar {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sp-accent) 26%, #070d1a) 0%,
+    color-mix(in srgb, var(--sp-accent) 18%, #0a1222) 55%,
+    #060b16 100%
+  );
+  border-right: 1px solid color-mix(in srgb, var(--sp-accent) 35%, #1e293b);
+}
+
+html.cyber .sp-sidebar {
+  background: linear-gradient(180deg, rgba(4, 16, 14, 0.96) 0%, rgba(5, 20, 17, 0.96) 100%);
+  border-right: 1px solid color-mix(in srgb, var(--sp-accent, #00ff9d) 38%, transparent);
+}
+
+.sp-card {
+  background: #ffffff;
+  border: 1px solid #e6edf5;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+html.dark .sp-card {
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid color-mix(in srgb, var(--sp-accent) 22%, #1e293b);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+html.cyber .sp-card {
+  background: rgba(7, 18, 16, 0.93);
+  border: 1px solid color-mix(in srgb, var(--sp-accent, #00ff9d) 30%, #1c332e);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+}
+
+.sp-btn-accent {
+  background: var(--sp-accent);
+  color: #ffffff;
+  transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.sp-btn-accent:hover {
+  filter: brightness(1.1);
+}
+
+html.cyber .sp-btn-accent {
+  background: var(--sp-accent, #00ff9d);
+  color: #031510;
+  font-weight: 700;
+}
+
+.sp-text-accent {
+  color: var(--sp-accent);
+}
+
+html.dark .sp-text-accent {
+  color: color-mix(in srgb, var(--sp-accent) 70%, #ffffff);
+}
+
+html.cyber .sp-text-accent {
+  color: var(--sp-accent, #00ff9d);
+}
+
+.sp-bg-accent-soft {
+  background: var(--sp-accent-soft);
+}
+
+.sp-nav-active {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+html.dark .sp-nav-active {
+  background: color-mix(in srgb, var(--sp-accent) 32%, transparent);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp-accent) 55%, transparent);
+}
+
+html.cyber .sp-nav-active {
+  background: color-mix(in srgb, var(--sp-accent, #00ff9d) 18%, transparent);
+  color: var(--sp-accent, #00ff9d);
+  border: 1px solid color-mix(in srgb, var(--sp-accent, #00ff9d) 55%, transparent);
+}
+
+@keyframes sp-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.sp-fade-up {
+  animation: sp-fade-up 0.45s ease-out both;
+}
+
+@keyframes sp-fly-in {
+  0% { opacity: 0; transform: translateY(-70px) scale(0.92); }
+  70% { opacity: 1; transform: translateY(8px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sp-fly-in {
+  animation: sp-fly-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sp-pulse-soft {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+.sp-pulse-soft {
+  animation: sp-pulse-soft 2s ease-in-out infinite;
+}
+
+.sp-door {
+  transition: transform 0.95s cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .sp-fade-up, .sp-fly-in, .sp-pulse-soft { animation: none; }
+  .sp-door { transition-duration: 0.01ms; }
+}

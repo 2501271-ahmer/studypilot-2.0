@@ -1,0 +1,63 @@
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from .core.config import get_settings
+from .core.database import Base, engine
+from .modules.academic.router import router as academic_router
+from .modules.ai.router import router as ai_router
+from .modules.auth.router import router as auth_router
+from .modules.courses.router import router as courses_router
+from .modules.institution.router import router as institution_router
+from .modules.intelligence.router import router as intel_router
+from .modules.ml.router import router as ml_router
+from .modules.tasks.router import router as tasks_router
+
+settings = get_settings()
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title=settings.APP_NAME, version="2.0.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return resp
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "service": settings.APP_NAME, "version": "2.0.0"}
+
+
+@app.get("/api/v1/health/details")
+def health_details():
+    from .core.security import HAS_ARGON2, HAS_PYJWT
+    return {
+        "ok": True,
+        "env": settings.APP_ENV,
+        "database_driver": settings.DATABASE_URL.split(":", 1)[0],
+        "argon2_enabled": HAS_ARGON2,
+        "pyjwt_enabled": HAS_PYJWT,
+        "ai_configured": bool(settings.OPENROUTER_API_KEY or settings.GEMINI_API_KEY),
+    }
+
+
+app.include_router(auth_router)
+app.include_router(courses_router)
+app.include_router(tasks_router)
+app.include_router(intel_router)
+app.include_router(institution_router)
+app.include_router(academic_router)
+app.include_router(ml_router)
+app.include_router(ai_router)

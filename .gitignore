@@ -1,0 +1,21 @@
+# Dependencies & build outputs
+node_modules/
+.next/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.exe
+
+# Secrets & local configs (NEVER commit real keys!)
+.env
+.env.local
+.env*.local
+link.cfg
+
+# Local databases & runtime logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+backups/
+GUI/StudyPilot_User/*.csv
