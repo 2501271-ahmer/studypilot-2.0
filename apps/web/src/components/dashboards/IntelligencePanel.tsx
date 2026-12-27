@@ -14,6 +14,81 @@ function getDownloadBaseUrl(): string {
   return isVercel ? "https://studypilot-20-api.vercel.app" : "http://127.0.0.1:8000";
 }
 
+export function SupportQueuePanel() {
+  const [data, setData] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    StudyPilotService.supportQueue()
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .catch((err) => {
+        if (active) setError(err?.message || "Could not load support queue");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return <div className="sp-card p-5 text-sm opacity-70">Loading advisory support queue…</div>;
+  }
+  if (error) {
+    return <div className="sp-card border border-rose-500/30 p-5 text-sm text-rose-500">{error}</div>;
+  }
+  if (!data) return null;
+
+  return (
+    <div className="sp-card p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-bold">Educator Advisory Support Queue</h3>
+          <p className="mt-0.5 text-xs opacity-70">{data.note}</p>
+        </div>
+        <span className="rounded-full bg-slate-500/10 px-3 py-1 text-xs font-semibold">
+          {data.queue.length} ranked · {data.insufficient_data_count} insufficient data
+        </span>
+      </div>
+      {data.queue.length === 0 ? (
+        <p className="mt-3 text-xs opacity-65">No students currently have enough recorded data to rank.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200/70 opacity-70 dark:border-slate-700/70">
+                <th className="py-2 pr-3">Rank</th>
+                <th className="py-2 pr-3">Student</th>
+                <th className="py-2 pr-3">Level</th>
+                <th className="py-2 pr-3">Score</th>
+                <th className="py-2 pr-3">Top Factor</th>
+                <th className="py-2">Coverage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.queue.map((row: any) => (
+                <tr key={row.student.id} className="border-b border-slate-200/40 dark:border-slate-700/40">
+                  <td className="py-2 pr-3 font-bold">#{row.queue_rank}</td>
+                  <td className="py-2 pr-3">{row.student.name} (@{row.student.username})</td>
+                  <td className="py-2 pr-3 capitalize">{row.support_level.replace(/_/g, " ")}</td>
+                  <td className="py-2 pr-3 font-semibold">{row.support_indicator_score}/100</td>
+                  <td className="py-2 pr-3">{row.top_factor || "—"}</td>
+                  <td className="py-2">{row.data_coverage_pct}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function IntelligencePanel() {
   const [report, setReport] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);

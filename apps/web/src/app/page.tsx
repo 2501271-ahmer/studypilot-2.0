@@ -38,6 +38,7 @@ import CyberRain from "@/components/CyberRain";
 import { Breadcrumbs, ErrorBoundary, PageHeader } from "@/components/shared/AppUI";
 import { AcademicToolsView } from "@/components/dashboards/StudentModules";
 import { AdminTeacherConsole } from "@/components/dashboards/TeacherAdminViews";
+import { IntelligencePanel, SupportQueuePanel } from "@/components/dashboards/IntelligencePanel";
 
 type User = { id: number; name: string; username: string; email?: string; role: string };
 type Course = { id: number; code: string; name: string; credits: number; difficulty: number };
@@ -1498,21 +1499,29 @@ export default function StudyPilotPortal() {
 
           {/* ================= GPA, ATTENDANCE, SKILLS & GROUPS ================= */}
           {tab === "tracker" && (
-            <AcademicToolsView courses={courses} tasks={tasks} inputCls={inputCls} />
+            <div className="space-y-6">
+              <IntelligencePanel />
+              <AcademicToolsView courses={courses} tasks={tasks} inputCls={inputCls} />
+            </div>
           )}
 
           {/* ================= 6. ADMIN ================= */}
           {tab === "admin" && (
-            <AdminTeacherConsole
-              userRole={user.role}
-              instStats={instStats}
-              instUsers={instUsers}
-              departments={departments}
-              auditLogs={auditLogs}
-              inputCls={inputCls}
-              onRefresh={() => loadAll()}
-              notify={notify}
-            />
+            <div className="space-y-6">
+              <AdminTeacherConsole
+                userRole={user.role}
+                instStats={instStats}
+                instUsers={instUsers}
+                departments={departments}
+                auditLogs={auditLogs}
+                inputCls={inputCls}
+                onRefresh={() => loadAll()}
+                notify={notify}
+              />
+              {["teacher", "dept_admin", "inst_admin", "super_admin"].includes(user.role) && (
+                <SupportQueuePanel />
+              )}
+            </div>
           )}
 
           {/* ================= 7. SETTINGS (LIGHT / DARK / CYBER + CUSTOM COLOR) ================= */}
