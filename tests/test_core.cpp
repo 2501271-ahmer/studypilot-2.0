@@ -1,10 +1,14 @@
 #include <iostream>
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include <string>
 #include <vector>
 
 #include "AdvancedHashTable.h"
+#include "HashStrategies.h"
+#include "LRUCache.h"
+#include "SortUtils.h"
 #include "AVLTree.h"
 #include "InvertedIndex.h"
 #include "IndexedPriorityQueue.h"
@@ -169,15 +173,167 @@ static int testJsonLite() {
     return 0;
 }
 
+static int testDoubleHashTable() {
+    DoubleHashTable<int> ht(11, true);
+    CHECK(!ht.insertOrUpdate("", 1), "DoubleHash rejects empty key");
+    for (int i = 0; i < 300; ++i) {
+        CHECK(ht.insertOrUpdate("ID-" + to_string(i), i), "DoubleHash insert new key");
+    }
+    CHECK(ht.size() == 300, "DoubleHash size 300 after rehashing");
+    CHECK(ht.capacity() > 300, "DoubleHash grew capacity dynamically");
+    CHECK(ht.loadFactor() <= 0.71, "DoubleHash load factor bounded");
+
+    int v = -1;
+    CHECK(ht.find("id-150", v) && v == 150, "DoubleHash case-insensitive lookup");
+    CHECK(!ht.insertOrUpdate("ID-150", 777), "DoubleHash duplicate key updates");
+    CHECK(ht.find("id-150", v) && v == 777, "DoubleHash updated value read");
+
+    // Delete 150 entries to exercise tombstones + compaction
+    for (int i = 0; i < 150; ++i) {
+        CHECK(ht.erase("id-" + to_string(i)), "DoubleHash erase existing");
+    }
+    CHECK(!ht.erase("id-10"), "DoubleHash erase missing returns false");
+    CHECK(ht.size() == 150, "DoubleHash size 150 after deletes");
+    for (int i = 150; i < 300; ++i) {
+        CHECK(ht.find("ID-" + to_string(i), v), "DoubleHash remaining keys reachable across tombstones");
+    }
+    cout << "[PASS] DoubleHashTable (prime cap, tombstones, rehash)" << endl;
+    return 0;
+}
+
+static int testChainedHashTable() {
+    ChainedHashTable<string> emails(11, true);
+    CHECK(!emails.insertOrUpdate("", "x"), "ChainedHash rejects empty key");
+    for (int i = 0; i < 250; ++i) {
+        CHECK(emails.insertOrUpdate("User" + to_string(i) + "@uni.edu", "STU" + to_string(i)), "ChainedHash insert");
+    }
+    CHECK(emails.size() == 250, "ChainedHash size 250");
+    CHECK(emails.loadFactor() <= 1.0, "ChainedHash load factor bounded by rehash");
+
+    string out;
+    CHECK(emails.find("user42@uni.edu", out) && out == "STU42", "ChainedHash case-insensitive email lookup");
+    CHECK(!emails.insertOrUpdate("USER42@UNI.EDU", "STU42-NEW"), "ChainedHash duplicate update");
+    CHECK(emails.find("user42@uni.edu", out) && out == "STU42-NEW", "ChainedHash updated value");
+    CHECK(emails.erase("user42@uni.edu") && !emails.contains("user42@uni.edu"), "ChainedHash erase");
+    CHECK(!emails.erase("user42@uni.edu"), "ChainedHash erase missing");
+    CHECK(emails.size() == 249, "ChainedHash size decremented");
+    cout << "[PASS] ChainedHashTable (separate chaining, rehash)" << endl;
+    return 0;
+}
+
+static int testLRUCache() {
+    LRUCache<string, int> cache(3);
+    cache.put("CS101", 1);
+    cache.put("CS201", 2);
+    cache.put("MA110", 3);
+    int v = 0;
+    CHECK(cache.get("CS101", v) && v == 1, "LRU hit promotes CS101");
+    cache.put("ENG101", 4); // should evict CS201 (least recently used)
+    CHECK(!cache.contains("CS201"), "LRU evicted CS201");
+    CHECK(cache.contains("CS101") && cache.contains("MA110") && cache.contains("ENG101"), "LRU kept MRU items");
+    CHECK(cache.evictions() == 1 && cache.hits() == 1, "LRU metrics tracked");
+    CHECK(!cache.get("MISSING", v) && cache.misses() == 1, "LRU miss counted");
+    CHECK(cache.erase("MA110") && cache.size() == 2, "LRU erase works");
+    cout << "[PASS] LRUCache (O(1) get/put/eviction)" << endl;
+    return 0;
+}
+
+static int testSortUtils() {
+    vector<int> emptyVec;
+    mergeSort(emptyVec);
+    heapSort(emptyVec);
+    CHECK(emptyVec.empty(), "sort empty vector safe");
+
+    struct TaskScore {
+        int score;
+        int order;
+    };
+    vector<TaskScore> items;
+    items.push_back({50, 1});
+    items.push_back({90, 2});
+    items.push_back({50, 3});
+    items.push_back({10, 4});
+    items.push_back({90, 5});
+
+    auto descScore = [](const TaskScore& a, const TaskScore& b) { return a.score > b.score; };
+    mergeSort(items, descScore);
+    CHECK(items[0].score == 90 && items[0].order == 2 && items[1].order == 5, "mergeSort stable on ties");
+    CHECK(items[2].score == 50 && items[2].order == 1 && items[3].order == 3, "mergeSort preserves middle ties");
+
+    vector<int> nums = {42, 7, 19, 3, 99, 15, 3, 88};
+    heapSort(nums);
+    for (size_t i = 1; i < nums.size(); ++i) {
+        CHECK(nums[i - 1] <= nums[i], "heapSort ascending sorted");
+    }
+
+    vector<int> top3 = topK(nums, 3, [](int a, int b) { return a > b; });
+    CHECK(top3.size() == 3 && top3[0] == 99 && top3[1] == 88 && top3[2] == 42, "topK returns exact top 3 desc");
+    cout << "[PASS] SortUtils (stable mergeSort, heapSort, topK)" << endl;
+    return 0;
+}
+
+static void runBenchmarks() {
+    const int N = 10000;
+    RobinHoodHashTable<int> rh(31, true);
+    DoubleHashTable<int> dh(31, true);
+    ChainedHashTable<int> ch(31, true);
+
+    vector<string> keys;
+    keys.reserve(N);
+    for (int i = 0; i < N; ++i) keys.push_back("stu_" + to_string(i));
+
+    auto t0 = chrono::high_resolution_clock::now();
+    for (int i = 0; i < N; ++i) rh.insertOrUpdate(keys[i], i);
+    auto t1 = chrono::high_resolution_clock::now();
+    for (int i = 0; i < N; ++i) dh.insertOrUpdate(keys[i], i);
+    auto t2 = chrono::high_resolution_clock::now();
+    for (int i = 0; i < N; ++i) ch.insertOrUpdate(keys[i], i);
+    auto t3 = chrono::high_resolution_clock::now();
+
+    auto ms = [](chrono::high_resolution_clock::time_point a, chrono::high_resolution_clock::time_point b) {
+        return chrono::duration<double, milli>(b - a).count();
+    };
+    cout << "[BENCH] Insert " << N << " keys: "
+         << "RobinHood=" << ms(t0, t1) << "ms, "
+         << "DoubleHash=" << ms(t1, t2) << "ms, "
+         << "ChainedHash=" << ms(t2, t3) << "ms" << endl;
+
+    vector<int> data1(N), data2(N);
+    for (int i = 0; i < N; ++i) {
+        int val = (i * 7919) % 100000;
+        data1[i] = val;
+        data2[i] = val;
+    }
+    auto s0 = chrono::high_resolution_clock::now();
+    mergeSort(data1);
+    auto s1 = chrono::high_resolution_clock::now();
+    heapSort(data2);
+    auto s2 = chrono::high_resolution_clock::now();
+    vector<int> tk = topK(data1, 20, [](int a, int b) { return a > b; });
+    auto s3 = chrono::high_resolution_clock::now();
+    (void)tk;
+    cout << "[BENCH] Sort/Rank " << N << " ints: "
+         << "mergeSort=" << ms(s0, s1) << "ms, "
+         << "heapSort=" << ms(s1, s2) << "ms, "
+         << "topK(20)=" << ms(s2, s3) << "ms" << endl;
+}
+
 int main() {
     int rc = 0;
     rc |= testHashTable();
+    rc |= testDoubleHashTable();
+    rc |= testChainedHashTable();
+    rc |= testLRUCache();
+    rc |= testSortUtils();
     rc |= testAVLTree();
     rc |= testInvertedIndex();
     rc |= testIndexedPQ();
     rc |= testStudyGraph();
     rc |= testAnalyticsAndHistory();
     rc |= testJsonLite();
-    if (rc == 0) cout << "\nALL " << g_passed << " CHECKS PASSED!" << endl;
+    if (rc == 0) {
+        runBenchmarks();
+        cout << "\nALL " << g_passed << " CHECKS PASSED!" << endl;
+    }
     return rc;
 }
