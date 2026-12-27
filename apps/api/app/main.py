@@ -1,3 +1,4 @@
+import re
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -13,7 +14,14 @@ from .modules.ml.router import router as ml_router
 from .modules.tasks.router import router as tasks_router
 
 settings = get_settings()
-Base.metadata.create_all(bind=engine)
+_db_init_ok = True
+_db_init_error = ""
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception as exc:
+    _db_init_ok = False
+    _msg = re.sub(r"://[^@\s]+@", "://***:***@", str(exc))
+    _db_init_error = f"{type(exc).__name__}: {_msg[:240]}"
 
 app = FastAPI(title=settings.APP_NAME, version="2.0.0")
 
@@ -35,9 +43,21 @@ async def security_headers(request: Request, call_next):
     return resp
 
 
+@app.get("/")
+def root():
+    return {
+        "ok": True,
+        "service": settings.APP_NAME,
+        "version": "2.0.0",
+        "health": "/health",
+        "details": "/api/v1/health/details",
+        "docs": "/docs",
+    }
+
+
 @app.get("/health")
 def health():
-    return {"ok": True, "service": settings.APP_NAME, "version": "2.0.0"}
+    return {"ok": True, "service": settings.APP_NAME, "version": "2.0.0", "db_init_ok": _db_init_ok}
 
 
 @app.get("/api/v1/health/details")
@@ -47,6 +67,8 @@ def health_details():
         "ok": True,
         "env": settings.APP_ENV,
         "database_driver": settings.DATABASE_URL.split(":", 1)[0],
+        "db_init_ok": _db_init_ok,
+        "db_init_error": _db_init_error or None,
         "argon2_enabled": HAS_ARGON2,
         "pyjwt_enabled": HAS_PYJWT,
         "ai_configured": bool(settings.OPENROUTER_API_KEY or settings.GEMINI_API_KEY),

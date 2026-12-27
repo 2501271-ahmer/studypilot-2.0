@@ -5,6 +5,11 @@ from functools import lru_cache
 def _default_database_url() -> str:
     raw = os.getenv("DATABASE_URL", "").strip()
     if raw:
+        # Handle accidental copy-paste of "psql '...'" or surrounding quotes from Neon dashboard
+        if raw.lower().startswith("psql "):
+            raw = raw[5:].strip()
+        if (raw.startswith("'") and raw.endswith("'")) or (raw.startswith('"') and raw.endswith('"')):
+            raw = raw[1:-1].strip()
         if raw.startswith("postgres://"):
             return "postgresql://" + raw[len("postgres://"):]
         return raw
