@@ -2,11 +2,22 @@ import os
 from functools import lru_cache
 
 
+def _default_database_url() -> str:
+    raw = os.getenv("DATABASE_URL", "").strip()
+    if raw:
+        if raw.startswith("postgres://"):
+            return "postgresql://" + raw[len("postgres://"):]
+        return raw
+    if os.getenv("VERCEL"):
+        return "sqlite:////tmp/studypilot_v2.db"
+    return "sqlite:///./studypilot_v2.db"
+
+
 class Settings:
     APP_NAME: str = os.getenv("APP_NAME", "StudyPilot 2.0")
     APP_ENV: str = os.getenv("APP_ENV", "development")
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./studypilot_v2.db")
+    DATABASE_URL: str = _default_database_url()
     ACCESS_TOKEN_MINUTES: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "60"))
     OPENROUTER_API_KEY: str = os.getenv("OPENROUTER_API_KEY", "")
     OPENROUTER_MODEL: str = os.getenv("OPENROUTER_MODEL", "openrouter/free")
