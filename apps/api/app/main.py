@@ -26,6 +26,16 @@ def _ensure_db_init() -> None:
     _db_init_done = True
     try:
         Base.metadata.create_all(bind=engine)
+        # Idempotent column migration for existing Postgres/SQLite databases
+        from sqlalchemy import inspect, text
+        insp = inspect(engine)
+        if insp.has_table("users"):
+            cols = {c["name"] for c in insp.get_columns("users")}
+            with engine.begin() as conn:
+                if "supabase_uid" not in cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN supabase_uid VARCHAR(128)"))
+                if "email_verified" not in cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT FALSE"))
         _db_init_ok = True
         _db_init_error = ""
     except Exception as exc:

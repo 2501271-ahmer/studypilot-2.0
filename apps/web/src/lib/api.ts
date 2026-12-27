@@ -1,6 +1,14 @@
 import { getStoredSession, isSupabaseConfigured, supabaseRefreshSession } from "./supabase";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+function getApiUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
+  }
+  if (typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app")) {
+    return "https://studypilot-20-api.vercel.app";
+  }
+  return "http://127.0.0.1:8000";
+}
 
 export function getToken(): string {
   if (typeof window === "undefined") return "";
@@ -33,7 +41,7 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const res = await fetch(`${getApiUrl()}${path}`, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.detail || `Request failed (${res.status})`);
