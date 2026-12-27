@@ -165,4 +165,10 @@ export const StudyPilotService = {
       body: JSON.stringify({ role }),
     }),
   auditLogs: (limit = 30) => apiFetch<any[]>(`/api/v1/institution/audit-logs?limit=${limit}`),
+
+  // Student Intelligence Engine (advisory-only, explainable)
+  myIntelligence: () => apiFetch<any>("/api/v1/student-intelligence/me"),
+  studentIntelligence: (studentId: number) =>
+    apiFetch<any>(`/api/v1/student-intelligence/students/${studentId}`),
+  supportQueue: () => apiFetch<any>("/api/v1/student-intelligence/support-queue"),
 };

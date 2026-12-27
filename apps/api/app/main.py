@@ -12,6 +12,7 @@ from .modules.courses.router import router as courses_router
 from .modules.institution.router import router as institution_router
 from .modules.intelligence.router import router as intel_router
 from .modules.ml.router import router as ml_router
+from .modules.student_intelligence.router import router as student_intel_router
 from .modules.tasks.router import router as tasks_router
 
 settings = get_settings()
@@ -122,4 +123,5 @@ app.include_router(intel_router)
 app.include_router(institution_router)
 app.include_router(academic_router)
 app.include_router(ml_router)
+app.include_router(student_intel_router)
 app.include_router(ai_router)
