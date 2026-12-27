@@ -9,6 +9,10 @@ The C++ DSA engine under `GUI/core/` is **zero-dependency, header-only, RAII-saf
 | `AdvancedHashTable.h` | `sp::RobinHoodHashTable<V>` | Case-insensitive course/student lookup with bounded probe variance | O(1) / O(n) | O(cap) |
 | `HashStrategies.h` | `sp::DoubleHashTable<V>` | Read-heavy Student ID / Course Code index with prime capacities & tombstones | O(1) / O(n) | O(cap) |
 | `HashStrategies.h` | `sp::ChainedHashTable<V>` | Write/delete-heavy Email & Task ID index with dynamic rehashing (`λ ≤ 1.0`) | O(1) / O(n) | O(n + cap) |
+| `AdvancedIndexing.h` | `sp::CuckooHashTable<V>` | Worst-case O(1) lookup (max 2 probes) for Student ID & Course Code | O(1) worst find/erase | O(cap) |
+| `AdvancedIndexing.h` | `sp::BloomFilter` | Pre-check duplicate email/IDs with zero false negatives | O(k) | O(m bits) |
+| `BKTree.h` | `sp::BKTree` | Metric-space Levenshtein fuzzy typo search & autocomplete | O(n^α) avg (sub-linear) | O(n) |
+| `GraphAlgorithms.h` | `sp::DisjointSet`, `sp::shortestStudyPath` | Study group clustering (Union-Find) & Dijkstra optimal study-hours path | O(α(n)) / O((V+E) log V) | O(n) / O(V+E) |
 | `AVLTree.h` | `sp::AVLTree<K, V>` | Ordered deadline window & score-band range queries | O(log n) insert/find/remove, O(log n + k) range | O(n) |
 | `InvertedIndex.h` | `sp::InvertedIndex` | Academic keyword search with BM25 ranking + Levenshtein fuzzy fallback | O(terms · postings) | O(tokens) |
 | `LRUCache.h` | `sp::LRUCache<K, V>` | Caching hot Student/Course lookups & recent search results with hit/miss metrics | O(1) avg get/put/erase | O(cap) |

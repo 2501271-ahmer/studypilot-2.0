@@ -7,6 +7,9 @@
 
 #include "AdvancedHashTable.h"
 #include "HashStrategies.h"
+#include "AdvancedIndexing.h"
+#include "BKTree.h"
+#include "GraphAlgorithms.h"
 #include "LRUCache.h"
 #include "SortUtils.h"
 #include "AVLTree.h"
@@ -272,11 +275,86 @@ static int testSortUtils() {
     return 0;
 }
 
+static int testCuckooAndBloom() {
+    CuckooHashTable<int> ck(17, true);
+    CHECK(!ck.insertOrUpdate("", 1), "Cuckoo rejects empty key");
+    for (int i = 0; i < 400; ++i) {
+        CHECK(ck.insertOrUpdate("COURSE-" + to_string(i), i), "Cuckoo insert");
+    }
+    CHECK(ck.size() == 400, "Cuckoo size 400 after rehash/evictions");
+    int v = -1;
+    CHECK(ck.find("course-250", v) && v == 250, "Cuckoo worst-case O(1) lookup");
+    CHECK(!ck.insertOrUpdate("COURSE-250", 999), "Cuckoo duplicate update");
+    CHECK(ck.find("course-250", v) && v == 999, "Cuckoo updated value");
+    CHECK(ck.erase("course-250") && !ck.contains("course-250"), "Cuckoo erase");
+    CHECK(!ck.erase("course-250"), "Cuckoo erase missing");
+    CHECK(ck.size() == 399, "Cuckoo size 399");
+
+    BloomFilter bf(500, 0.01, true);
+    for (int i = 0; i < 200; ++i) {
+        bf.add("stu" + to_string(i) + "@uni.edu");
+    }
+    for (int i = 0; i < 200; ++i) {
+        CHECK(bf.mightContain("STU" + to_string(i) + "@UNI.EDU"), "BloomFilter zero false negatives");
+    }
+    int fp = 0;
+    for (int i = 500; i < 700; ++i) {
+        if (bf.mightContain("stu" + to_string(i) + "@uni.edu")) ++fp;
+    }
+    CHECK(fp <= 15, "BloomFilter low false-positive rate");
+    cout << "[PASS] CuckooHashTable + BloomFilter (fp=" << fp << "/200)" << endl;
+    return 0;
+}
+
+static int testBKTree() {
+    BKTree bk;
+    CHECK(bk.insert("calculus"), "BKTree insert calculus");
+    CHECK(bk.insert("algorithm"), "BKTree insert algorithm");
+    CHECK(bk.insert("structures"), "BKTree insert structures");
+    CHECK(bk.insert("database"), "BKTree insert database");
+    CHECK(bk.insert("operating"), "BKTree insert operating");
+    CHECK(!bk.insert("CALCULUS"), "BKTree rejects duplicate");
+    CHECK(bk.size() == 5, "BKTree size 5");
+
+    vector<BKTree::Match> m1 = bk.search("calclus", 2);
+    CHECK(!m1.empty() && m1[0].term == "calculus" && m1[0].distance == 1, "BKTree matches typo calclus->calculus");
+    vector<BKTree::Match> m2 = bk.search("algorthm", 2);
+    CHECK(!m2.empty() && m2[0].term == "algorithm" && m2[0].distance == 1, "BKTree matches typo algorthm->algorithm");
+    vector<BKTree::Match> m3 = bk.search("zzzzzz", 1);
+    CHECK(m3.empty(), "BKTree returns empty for unrelated query");
+    cout << "[PASS] BKTree (metric-space fuzzy typo search)" << endl;
+    return 0;
+}
+
+static int testDisjointSetAndDijkstra() {
+    DisjointSet dsu(6);
+    CHECK(dsu.components() == 6, "DSU initial 6 components");
+    CHECK(dsu.unite(0, 1) && dsu.unite(1, 2), "DSU unite study group A");
+    CHECK(!dsu.unite(0, 2), "DSU already connected");
+    CHECK(dsu.unite(3, 4), "DSU unite study group B");
+    CHECK(dsu.connected(0, 2) && !dsu.connected(0, 3), "DSU connectivity accurate");
+    CHECK(dsu.components() == 3, "DSU 3 components remain");
+
+    map<string, vector<WeightedEdge> > adj;
+    adj["CS101"].push_back(WeightedEdge("CS201", 6.0));
+    adj["CS101"].push_back(WeightedEdge("CS150", 2.0));
+    adj["CS150"].push_back(WeightedEdge("CS201", 3.0));
+    adj["CS201"].push_back(WeightedEdge("CS301", 4.0));
+    ShortestPathResult spRes = shortestStudyPath(adj, "CS101", "CS301");
+    CHECK(spRes.reachable && fabs(spRes.totalHours - 9.0) < 1e-6, "Dijkstra finds 2+3+4=9h optimal path");
+    CHECK(spRes.path.size() == 4 && spRes.path[1] == "CS150", "Dijkstra selects cheaper intermediate course");
+    ShortestPathResult noPath = shortestStudyPath(adj, "CS301", "CS101");
+    CHECK(!noPath.reachable, "Dijkstra detects unreachable target");
+    cout << "[PASS] DisjointSet (Union-Find) + Dijkstra shortestStudyPath" << endl;
+    return 0;
+}
+
 static void runBenchmarks() {
     const int N = 10000;
     RobinHoodHashTable<int> rh(31, true);
     DoubleHashTable<int> dh(31, true);
     ChainedHashTable<int> ch(31, true);
+    CuckooHashTable<int> ck(31, true);
 
     vector<string> keys;
     keys.reserve(N);
@@ -289,6 +367,8 @@ static void runBenchmarks() {
     auto t2 = chrono::high_resolution_clock::now();
     for (int i = 0; i < N; ++i) ch.insertOrUpdate(keys[i], i);
     auto t3 = chrono::high_resolution_clock::now();
+    for (int i = 0; i < N; ++i) ck.insertOrUpdate(keys[i], i);
+    auto t4 = chrono::high_resolution_clock::now();
 
     auto ms = [](chrono::high_resolution_clock::time_point a, chrono::high_resolution_clock::time_point b) {
         return chrono::duration<double, milli>(b - a).count();
@@ -296,7 +376,14 @@ static void runBenchmarks() {
     cout << "[BENCH] Insert " << N << " keys: "
          << "RobinHood=" << ms(t0, t1) << "ms, "
          << "DoubleHash=" << ms(t1, t2) << "ms, "
-         << "ChainedHash=" << ms(t2, t3) << "ms" << endl;
+         << "ChainedHash=" << ms(t2, t3) << "ms, "
+         << "Cuckoo=" << ms(t3, t4) << "ms" << endl;
+
+    int sink = 0;
+    auto l0 = chrono::high_resolution_clock::now();
+    for (int i = 0; i < N; ++i) { int v = 0; if (ck.find(keys[i], v)) sink += v; }
+    auto l1 = chrono::high_resolution_clock::now();
+    cout << "[BENCH] Lookup " << N << " keys (Cuckoo 2-probe max): " << ms(l0, l1) << "ms" << (sink == -1 ? "!" : "") << endl;
 
     vector<int> data1(N), data2(N);
     for (int i = 0; i < N; ++i) {
@@ -323,6 +410,9 @@ int main() {
     rc |= testHashTable();
     rc |= testDoubleHashTable();
     rc |= testChainedHashTable();
+    rc |= testCuckooAndBloom();
+    rc |= testBKTree();
+    rc |= testDisjointSetAndDijkstra();
     rc |= testLRUCache();
     rc |= testSortUtils();
     rc |= testAVLTree();
